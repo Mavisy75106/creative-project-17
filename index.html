@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WiFi Spatial Intelligence Visualizer</title>
+<style>
+:root {
+  --bg: #0a0e17;
+  --surface: #111827;
+  --border: #1e293b;
+  --text: #e2e8f0;
+  --text-dim: #64748b;
+  --accent: #22d3ee;
+  --accent2: #818cf8;
+  --accent3: #f472b6;
+  --green: #34d399;
+  --orange: #fb923c;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
+  overflow-x: hidden;
+  min-height: 100vh;
+}
+.app {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  grid-template-rows: auto 1fr;
+  height: 100vh;
+  gap: 0;
+}
+header {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+header h1 {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+header h1 .icon {
+  width: 28px; height: 28px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px;
+}
+.header-stats {
+  display: flex; gap: 24px;
+}
+.stat {
+  display: flex; flex-direction: column; align-items: flex-end;
+}
+.stat-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-dim); }
+.stat-value { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stat-value.accent { color: var(--accent); }
+.stat-value.green { color: var(--green); }
+.stat-value.orange { color: var(--orange); }
+.sidebar {
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  padding: 16px;
+  overflow-y: auto;
+  display: flex; flex-direction: column; gap: 16px;
+}
+.panel {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.panel-header {
+  padding: 10px 14px;
+  background: rgba(255,255,255,0.03);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+  display: flex; justify-content: space-between; align-items: center;
+}
+.panel-body { padding: 12px 14px; }
+.mode-btn {
+  display: block; width: 100%;
+  padding: 10px 14px; margin-bottom: 6px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: left;
+  display: flex; align-items: center; gap: 10px;
+}
+.mode-btn:hover { background: rgba(255,255,255,0.05); }
+.mode-btn.active {
+  border-color: var(--accent);
+  background: rgba(34, 211, 238, 0.08);
+  color: var(--accent);
+}
+.mode-btn .dot {
+  width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+}
+.mode-btn .dot.cyan { background: var(--accent); }
+.mode-btn .dot.purple { background: var(--accent2); }
+.mode-btn .dot.pink { background: var(--accent3); }
+.mode-btn .dot.green { background: var(--green); }
+.mode-btn .dot.orange { background: var(--orange); }
+.control-group { margin-bottom: 12px; }
+.control-group label {
+  display: block; font-size: 11px; color: var(--text-dim);
+  margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.05em;
+}
+input[type="range"] {
+  width: 100%;
+  height: 4px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: var(--border);
+  border-radius: 2px;
+  outline: none;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: pointer;
+}
+.value-display {
+  float: right; font-variant-numeric: tabular-nums;
+  color: var(--accent); font-size: 12px;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.main-canvas-wrap {
+  position: relative;
+  overflow: hidden;
+}
+.canvas-overlay {
+  position: absolute; bottom: 16px; left: 16px;
+  display: flex; gap: 8px;
+}
+.canvas-badge {
+  background: rgba(0,0,0,0.6);
+  backdrop-filter: blur(8px);
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 11px;
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+}
+.info-bar {
+  position: absolute; top: 12px; right: 12px;
+  display: flex; flex-direction: column; gap: 8px; align-items: flex-end;
+}
+.info-card {
+  background: rgba(0,0,0,0.65);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+  min-width: 200px;
+}
+.info-card h4 {
+  font-size: 11px; text-transform: uppercase;
+  letter-spacing: 0.06em; color: var(--text-dim); margin-bottom: 6px;
+}
+.info-card .metric {
+  display: flex; justify-content: space-between;
+  font-size: 13px; margin-bottom: 3px;
+}
+.info-card .metric span:last-child {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.spectrum-wrap {
+  height: 60px;
+  margin-top: 8px;
+}
+.spectrum-wrap canvas {
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+}
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+.recording-dot {
+  width: 8px; height: 8px; border-radius: 50%; background: #ef4444;
+  animation: pulse 1s infinite;
+}
+@media (max-width: 900px) {
+  .app {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto 1fr;
+  }
+  .sidebar {
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    flex-direction: row;
+    flex-wrap: wrap;
+    overflow-x: auto;
+  }
+  .panel { min-width: 260px; flex: 1; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1><span class="icon">&#9670;</span> WiFi Spatial Intelligence Lab</h1>
+    <div class="header-stats">
+      <div class="stat">
+        <span class="stat-label">Subcarriers</span>
+        <span class="stat-value accent" id="subcarrierCount">56</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">People</span>
+        <span class="stat-value green" id="peopleCount">0</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">RSSI</span>
+        <span class="stat-value" id="rssiValue">-42 dBm</span>
+      </div>
+    </div>
+  </header>
+  <div class="sidebar">
+    <div class="panel">
+      <div class="panel-header">Visualization Mode</div>
+      <div class="panel-body">
+        <button class="mode-btn active" data-mode="heatmap" onclick="setMode('heatmap')">
+          <span class="dot cyan"></span> CSI Heatmap
+        </button>
+        <button class="mode-btn" data-mode="waveform" onclick="setMode('waveform')">
+          <span class="dot purple"></span> Waveform View
+        </button>
+        <button class="mode-btn" data-mode="spectrum" onclick="setMode('spectrum')">
+          <span class="dot pink"></span> Subcarrier Spectrum
+        </button>
+        <button class="mode-btn" data-mode="pose" onclick="setMode('pose')">
+          <span class="dot green"></span> Pose Estimation
+        </button>
+        <button class="mode-btn" data-mode="breathing" onclick="setMode('breathing')">
+          <span class="dot orange"></span> Vital Signs
+        </button>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-header">Environment Controls</div>
+      <div class="panel-body">
+        <div class="control-group">
+          <label>WiFi Channel <span class="value-display" id="channelVal">Ch 6</span></label>
+          <input type="range" min="1" max="11" value="6" id="channelSlider" oninput="updateChannel(this.value)">
+        </div>
+        <div class="control-group">
+          <label>Signal Power <span class="value-display" id="powerVal">0 dB</span></label>
+          <input type="range" min="-30" max="0" value="-10" id="powerSlider" oninput="updatePower(this.value)">
+        </div>
+        <div class="control-group">
+          <label>Noise Floor <span class="value-display" id="noiseVal">-90 dBm</span></label>
+          <input type="range" min="-100" max="-60" value="-90" id="noiseSlider" oninput="updateNoise(this.value)">
+        </div>
+        <button class="mode-btn" onclick="addPerson()" style="border-color:var(--green);color:var(--green);">
+          <span class="dot green"></span> + Add Person
+        </button>
+        <button class="mode-btn" onclick="clearAll()" style="border-color:var(--orange);color:var(--orange);">
+          <span class="dot orange"></span> Clear All
+        </button>
+      </div>
+    </div>
+    <div class="panel" id="vitalPanel" style="display:none;">
+      <div class="panel-header">Vital Signs <span class="recording-dot"></span></div>
+      <div class="panel-body">
+        <div class="control-group">
+          <label>Breathing Rate</label>
+          <div class="spectrum-wrap"><canvas id="breathCanvas"></canvas></div>
+        </div>
+        <div class="control-group">
+          <label>Heart Rate</label>
+          <div class="spectrum-wrap"><canvas id="heartCanvas"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="main-canvas-wrap">
+    <canvas id="mainCanvas"></canvas>
+    <div class="info-bar">
+      <div class="info-card" id="infoCard">
+        <h4>Scene Info</h4>
+        <div class="metric"><span>Mode</span><span id="infoMode">Heatmap</span></div>
+        <div class="metric"><span>Latency</span><span id="infoLatency">0.00 ms</span></div>
+        <div class="metric"><span>SNR</span><span id="infoSNR">--</span></div>
+      </div>
+    </div>
+    <div class="canvas-overlay">
+      <div class="canvas-badge">Click canvas to interact</div>
+      <div class="canvas-badge">Inspired by RuView</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============ State ============
+const state = {
+  mode: 'heatmap',
+  channel: 6,
+  power: -10,
+  noise: -90,
+  people: [],
+  apPos: { x: 0.1, y: 0.5 },
+  routerPos: { x: 0.5, y: 0.1 },
+  time: 0,
+  breathHistory: new Float32Array(300),
+  heartHistory: new Float32Array(300),
+  spectrumHistory: new Float32Array(56 * 300),
+  mouseX: -1, mouseY: -1,
+  dragging: null,
+};
+const NUM_SUB = 56;
+let canvas, ctx, breathC, heartC;
+let W, H;
+
+// ============ People ============
+function addPerson() {
+  const id = state.people.length;
+  state.people.push({
+    x: 0.3 + Math.random() * 0.4,
+    y: 0.3 + Math.random() * 0.4,
+    vx: (Math.random() - 0.5) * 0.0008,
+    vy: (Math.random() - 0.5) * 0.0005,
+    breathing: 0.15 + Math.random() * 0.2,
+    heartbeat: 0.01 + Math.random() * 0.008,
+    phase: Math.random() * Math.PI * 2,
+    color: `hsl(${180 + id * 60}, 80%, 60%)`,
+    keyPoints: generateKeyPoints(),
+  });
+  document.getElementById('peopleCount').textContent = state.people.length;
+  if (state.mode === 'breathing') {
+    document.getElementById('vitalPanel').style.display = '';
+  }
+}
+
+function generateKeyPoints() {
+  // 17 COCO keypoints relative to person center
+  const pts = [];
+  for (let i = 0; i < 17; i++) {
+    pts.push({
+      relX: (Math.random() - 0.5) * 0.06,
+      relY: (Math.random() - 0.5) * 0.12,
+      confidence: 0.5 + Math.random() * 0.5,
+    });
+  }
+  return pts;
+}
+
+function clearAll() {
+  state.people = [];
+  state.breathHistory.fill(0);
+  state.heartHistory.fill(0);
+  document.getElementById('peopleCount').textContent = '0';
+  if (state.mode === 'breathing') {
+    document.getElementById('vitalPanel').style.display = 'none';
+  }
+}
+
+// ============ Controls ============
+function setMode(mode) {
+  state.mode = mode;
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector(`[data-mode="${mode}"]`).classList.add('active');
+  const labels = { heatmap: 'Heatmap', waveform: 'Waveform', spectrum: 'Spectrum', pose: 'Pose Est.', breathing: 'Vitals' };
+  document.getElementById('infoMode').textContent = labels[mode] || mode;
+  if (mode === 'breathing') {
+    document.getElementById('vitalPanel').style.display = '';
+  } else {
+    document.getElementById('vitalPanel').style.display = 'none';
+  }
+}
+
+function updateChannel(v) {
+  state.channel = parseInt(v);
+  document.getElementById('channelVal').textContent = `Ch ${v}`;
+}
+function updatePower(v) {
+  state.power = parseInt(v);
+  document.getElementById('powerVal').textContent = `${v} dB`;
+}
+function updateNoise(v) {
+  state.noise = parseInt(v);
+  document.getElementById('noiseVal').textContent = `${v} dBm`;
+}
+
+// ============ Canvas Setup ============
+function resize() {
+  const wrap = document.querySelector('.main-canvas-wrap');
+  canvas.width = wrap.clientWidth * devicePixelRatio;
+  canvas.height = wrap.clientHeight * devicePixelRatio;
+  canvas.style.width = wrap.clientWidth + 'px';
+  canvas.style.height = wrap.clientHeight + 'px';
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  W = wrap.clientWidth;
+  H = wrap.clientHeight;
+}
+
+// ============ Interaction ============
+canvas = document.getElementById('mainCanvas');
+ctx = canvas.getContext('2d');
+breathC = document.getElementById('breathCanvas');
+heartC = document.getElementById('heartCanvas');
+
+canvas.addEventListener('click', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) / rect.width;
+  const my = (e.clientY - rect.top) / rect.height;
+  // Find closest person
+  let closest = null, closestDist = 0.05;
+  state.people.forEach(p => {
+    const d = Math.hypot(p.x - mx, p.y - my);
+    if (d < closestDist) { closestDist = d; closest = p; }
+  });
+  if (closest) {
+    state.dragging = closest;
+  } else if (state.people.length < 8) {
+    state.people.push({
+      x: mx, y: my,
+      vx: (Math.random() - 0.5) * 0.0005,
+      vy: (Math.random() - 0.5) * 0.0003,
+      breathing: 0.15 + Math.random() * 0.2,
+      heartbeat: 0.01 + Math.random() * 0.008,
+      phase: Math.random() * Math.PI * 2,
+      color: `hsl(${180 + state.people.length * 60}, 80%, 60%)`,
+      keyPoints: generateKeyPoints(),
+    });
+    document.getElementById('peopleCount').textContent = state.people.length;
+    if (state.mode === 'breathing') {
+      document.getElementById('vitalPanel').style.display = '';
+    }
+  }
+});
+
+canvas.addEventListener('mousedown', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) / rect.width;
+  const my = (e.clientY - rect.top) / rect.height;
+  state.dragging = null;
+  state.people.forEach(p => {
+    if (Math.hypot(p.x - mx, p.y - my) < 0.05) {
+      state.dragging = p;
+    }
+  });
+});
+
+canvas.addEventListener('mousemove', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) / rect.width;
+  const my = (e.clientY - rect.top) / rect.height;
+  if (state.dragging) {
+    state.dragging.x = mx;
+    state.dragging.y = my;
+    state.dragging.vx = 0;
+    state.dragging.vy = 0;
+  }
+});
+
+canvas.addEventListener('mouseup', () => { state.dragging = null; });
+canvas.addEventListener('mouseleave', () => { state.dragging = null; });
+
+// Touch support
+canvas.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  const touch = e.touches[0];
+  const rect = canvas.getBoundingClientRect();
+  const mx = (touch.clientX - rect.left) / rect.width;
+  const my = (touch.clientY - rect.top) / rect.height;
+  let closest = null, closestDist = 0.08;
+  state.people.forEach(p => {
+    const d = Math.hypot(p.x - mx, p.y - my);
+    if (d < closestDist) { closestDist = d; closest = p; }
+  });
+  state.dragging = closest;
+  if (!closest && state.people.length < 8) {
+    addPerson();
+    state.people[state.people.length-1].x = mx;
+    state.people[state.people.length-1].y = my;
+    state.dragging = state.people[state.people.length-1];
+  }
+}, { passive: false });
+canvas.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  if (state.dragging) {
+    const touch = e.touches[0];
+    const rect = canvas.getBoundingClientRect();
+    state.dragging.x = (touch.clientX - rect.left) / rect.width;
+    state.dragging.y = (touch.clientY - rect.top) / rect.height;
+  }
+}, { passive: false });
+canvas.addEventListener('touchend', () => { state.dragging = null; });
+
+// ============ Simulation ============
+function simTick(dt) {
+  state.time += dt;
+  state.people.forEach(p => {
+    if (state.dragging === p) return;
+    p.phase += dt * 0.002;
+    p.breathing = 0.15 + Math.sin(state.time * 0.001 + p.phase) * 0.05;
+    p.x += p.vx;
+    p.y += p.vy;
+    // Bounce off walls
+    if (p.x < 0.15 || p.x > 0.85) p.vx *= -1;
+    if (p.y < 0.15 || p.y > 0.85) p.vy *= -1;
+  });
+  // Update signal history
+  let rssi = state.power;
+  state.people.forEach(p => {
+    rssi -= Math.sin(state.time * 0.003 + p.phase) * 3;
+  });
+  rssi += state.noise * 0.1;
+  document.getElementById('rssiValue').textContent = `${Math.round(rssi)} dBm`;
+  // Breathing signal: 0.15-0.5 Hz range
+  const breathVal = Math.sin(state.time * 0.0015) * 0.5 + 0.5;
+  // Heart signal: 1-2 Hz range
+  const heartVal = Math.sin(state.time * 0.004) * 0.5 + Math.sin(state.time * 0.007) * 0.3;
+  state.breathHistory = shiftArray(state.breathHistory, breathVal);
+  state.heartHistory = shiftArray(state.heartHistory, heartVal);
+}
+
+function shiftArray(arr, val) {
+  const a = new Float32Array(arr.length);
+  a.set(arr);
+  a[arr.length - 1] = val;
+  return a;
+}
+
+// ============ Rendering ============
+function drawScene() {
+  const now = performance.now();
+  ctx.clearRect(0, 0, W, H);
+
+  // Draw grid
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+  ctx.lineWidth = 1;
+  const gridSize = 40;
+  for (let x = 0; x < W; x += gridSize) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+  }
+  for (let y = 0; y < H; y += gridSize) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+  }
+
+  if (state.mode === 'heatmap') {
+    drawHeatmap();
+  } else if (state.mode === 'waveform') {
+    drawWaveform();
+  } else if (state.mode === 'spectrum') {
+    drawSpectrum();
+  } else if (state.mode === 'pose') {
+    drawPose();
+  } else if (state.mode === 'breathing') {
+    drawBreathing();
+  }
+
+  // Draw AP markers
+  drawAP();
+
+  // Draw people
+  state.people.forEach(p => drawPerson(p));
+
+  // Latency
+  const elapsed = performance.now() - now;
+  document.getElementById('infoLatency').textContent = elapsed.toFixed(2) + ' ms';
+}
+
+function drawHeatmap() {
+  // CSI amplitude heatmap
+  const imageData = ctx.createImageData(W, H);
+  const data = imageData.data;
+  const step = 4; // render every 4px for performance
+  for (let py = 0; py < H; py += step) {
+    for (let px = 0; px < W; px += step) {
+      const nx = px / W, ny = py / H;
+      let signal = 0;
+      // AP signal
+      const dxAP = nx - state.apPos.x, dyAP = ny - state.apPos.y;
+      const distAP = Math.hypot(dxAP, dyAP);
+      signal += Math.max(0, 1 - distAP * 2) * Math.sin(state.time * 0.005 - distAP * 15);
+      // Router signal
+      const dxR = nx - state.routerPos.x, dyR = ny - state.routerPos.y;
+      const distR = Math.hypot(dxR, dxR);
+      signal += Math.max(0, 0.7 - distR * 2) * Math.sin(state.time * 0.005 - distR * 15 + 1);
+      // Person reflections
+      state.people.forEach(p => {
+        const dx = nx - p.x, dy = ny - p.y;
+        const d = Math.hypot(dx, dy);
+        if (d < 0.3) {
+          const strength = Math.exp(-d * 5) * 2;
+          signal += strength * Math.sin(state.time * 0.008 - d * 20 + p.phase);
+        }
+      });
+      // Fresnel rings
+      signal += Math.sin(distAP * 25 - state.time * 0.003) * 0.15 * Math.exp(-distAP * 3);
+      // Color mapping
+      const idx = (py * W + px) * 4;
+      const norm = (signal + 2) / 4;
+      const clamped = Math.max(0, Math.min(1, norm));
+      // Cyan to purple gradient
+      const r = Math.floor(clamped * 80 + (1-clamped) * 10);
+      const g = Math.floor(clamped * 200 + (1-clamped) * 50);
+      const b = Math.floor(clamped * 255);
+      for (let dy2 = 0; dy2 < step && py + dy2 < H; dy2++) {
+        for (let dx2 = 0; dx2 < step && px + dx2 < W; dx2++) {
+          const i = ((py + dy2) * W + (px + dx2)) * 4;
+          data[i] = r; data[i+1] = g; data[i+2] = b; data[i+3] = 120;
+        }
+      }
+    }
+  }
+  ctx.putImageData(imageData, 0, 0);
+}
+
+function drawWaveform() {
+  ctx.fillStyle = '#0a0e17';
+  ctx.fillRect(0, 0, W, H);
+  // Draw WiFi subcarrier waveforms
+  const cy = H * 0.5;
+  const amp = H * 0.35;
+  // Grid lines
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, cy);
+  ctx.lineTo(W, cy);
+  ctx.stroke();
+  // Draw composite waveform
+  ctx.beginPath();
+  ctx.strokeStyle = '#22d3ee';
+  ctx.lineWidth = 2;
+  for (let x = 0; x < W; x++) {
+    const t = x / W * Math.PI * 20;
+    let y = 0;
+    // Base signal
+    y += Math.sin(t) * 0.4;
+    // Subcarrier harmonics
+    for (let h = 2; h <= 8; h++) {
+      y += Math.sin(t * h + state.time * 0.001 * h) * 0.15 / h;
+    }
+    // People perturbation
+    state.people.forEach((p, i) => {
+      const dist = Math.abs(x / W - p.x);
+      y += Math.sin(t * (h || 1) + dist * 10 + p.phase) * 0.1 * Math.exp(-dist * 8);
+    });
+    const py = cy - y * amp;
+    if (x === 0) ctx.moveTo(x, py);
+    else ctx.lineTo(x, py);
+  }
+  ctx.stroke();
+  // Glow
+  ctx.beginPath();
+  ctx.strokeStyle = 'rgba(34, 211, 238, 0.15)';
+  ctx.lineWidth = 12;
+  for (let x = 0; x < W; x++) {
+    const t = x / W * Math.PI * 20;
+    let y = 0;
+    y += Math.sin(t) * 0.4;
+    for (let h = 2; h <= 8; h++) {
+      y += Math.sin(t * h + state.time * 0.001 * h) * 0.15 / h;
+    }
+    const py = cy - y * amp;
+    if (x === 0) ctx.moveTo(x, py);
+    else ctx.lineTo(x, py);
+  }
+  ctx.stroke();
+  // Labels
+  ctx.fillStyle = 'rgba(255,255,255,0.3)';
+  ctx.font = '11px monospace';
+  ctx.fillText('56 CSI Subcarriers', 16, 24);
+  ctx.fillText(`Ch ${state.channel} | Power: ${state.power} dB`, 16, 42);
+}
+
+function drawSpectrum() {
+  ctx.fillStyle = '#0a0e17';
+  ctx.fillRect(0, 0, W, H);
+  const bw = W / NUM_SUB;
+  const maxH = H * 0.75;
+  const baseY = H * 0.85;
+  for (let i = 0; i < NUM_SUB; i++) {
+    // Simulate subcarrier amplitude
+    const base = Math.sin(i / NUM_SUB * Math.PI) * 0.8;
+    const noise = (Math.random() - 0.5) * 0.05;
+    const perturbation = state.people.reduce((s, p) => {
+      return s + Math.sin(i * 0.3 + p.phase + state.time * 0.002) * 0.15;
+    }, 0);
+    const val = Math.max(0, base + noise + perturbation);
+    const barH = val * maxH;
+    // Color based on amplitude
+    const hue = 180 + (1 - val) * 180;
+    ctx.fillStyle = `hsla(${hue}, 80%, 60%, 0.9)`;
+    ctx.fillRect(i * bw + 1, baseY - barH, bw - 2, barH);
+  }
+  // Frequency axis labels
+  ctx.fillStyle = 'rgba(255,255,255,0.3)';
+  ctx.font = '10px monospace';
+  ctx.fillText('0 kHz', 4, H - 2);
+  ctx.fillText('20 MHz', W - 40, H - 2);
+  ctx.fillText('56 Subcarriers', 16, 24);
+}
+
+function drawPerson(p) {
+  const px = p.x * W;
+  const py = p.y * H;
+  // Glow
+  const grad = ctx.createRadialGradient(px, py, 0, px, py, 50);
+  grad.addColorStop(0, p.color + '40');
+  grad.addColorStop(1, 'transparent');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(px, py, 50, 0, Math.PI * 2);
+  ctx.fill();
+  // Body
+  ctx.beginPath();
+  ctx.arc(px, py, 8, 0, Math.PI * 2);
+  ctx.fillStyle = p.color;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+function drawAP() {
+  const ax = state.apPos.x * W;
+  const ay = state.apPos.y * H;
+  // WiFi waves from AP
+  for (let r = 0; r < 5; r++) {
+    const radius = ((state.time * 0.05 + r * 40) % 200);
+    ctx.beginPath();
+    ctx.arc(ax, ay, radius, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(34, 211, 238, ${0.3 * (1 - radius / 200)})`;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+  // AP icon
+  ctx.fillStyle = '#22d3ee';
+  ctx.font = 'bold 14px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('WiFi AP', ax, ay - 20);
+}
+
+function drawPose() {
+  ctx.fillStyle = '#0a0e17';
+  ctx.fillRect(0, 0, W, H);
+  // Grid
+  ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 60) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+  }
+  for (let y = 0; y < H; y += 60) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+  }
+  // Draw each person's pose skeleton
+  state.people.forEach(p => {
+    const cx = p.x * W;
+    const cy = p.y * H;
+    const scale = 40;
+    const sway = Math.sin(state.time * 0.003 + p.phase) * 3;
+    // Connect keypoints (COCO skeleton)
+    const connections = [
+      [0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],
+      [0,8],[8,9],[9,10],[0,11],[11,12],[12,13],[8,14],[14,15],[15,16]
+    ];
+    // Draw connections
+    ctx.strokeStyle = p.color + 'cc';
+    ctx.lineWidth = 2;
+    connections.forEach(([a, b]) => {
+      const pa = p.keyPoints[a], pb = p.keyPoints[b];
+      ctx.beginPath();
+      ctx.moveTo(cx + pa.relX * W + sway, cy + pa.relY * H);
+      ctx.lineTo(cx + pb.relX * W + sway, cy + pb.relY * H);
+      ctx.stroke();
+    });
+    // Draw keypoints
+    p.keyPoints.forEach((kp, i) => {
+      const alpha = kp.confidence > 0.7 ? 1 : 0.3;
+      ctx.beginPath();
+      ctx.arc(cx + kp.relX * W + sway, cy + kp.relY * H, 3, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(52, 211, 153, ${alpha})`;
+      ctx.fill();
+    });
+    // Label
+    ctx.fillStyle = p.color;
+    ctx.font = '11px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`Person ${state.people.indexOf(p)+1}`, cx, cy - 30);
+  });
+  ctx.fillStyle = 'rgba(255,255,255,0.3)';
+  ctx.font = '11px monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('17 COCO Keypoints | WiFi CSI Pose Estimation', 16, 24);
+}
+
+function drawBreathing() {
+  ctx.fillStyle = '#0a0e17';
+  ctx.fillRect(0, 0, W, H);
+  const cy = H * 0.35;
+  const amp = H * 0.2;
+  // Breathing waveform
+  ctx.beginPath();
+  ctx.strokeStyle = '#34d399';
+  ctx.lineWidth = 2;
+  for (let x = 0; x < W; x++) {
+    const idx = Math.floor(x / W * 300);
+    const val = state.breathHistory[idx];
+    const py = cy - (val - 0.5) * amp;
+    if (x === 0) ctx.moveTo(x, py);
+    else ctx.lineTo(x, py);
+  }
+  ctx.stroke();
+  // Heart waveform
+  const cy2 = H * 0.7;
+  ctx.beginPath();
+  ctx.strokeStyle = '#f472b6';
+  ctx.lineWidth = 2;
+  for (let x = 0; x < W; x++) {
+    const idx = Math.floor(x / W * 300);
+    const val = state.heartHistory[idx];
+    const py = cy2 - (val - 0.5) * amp;
+    if (x === 0) ctx.moveTo(x, py);
+    else ctx.lineTo(x, py);
+  }
+  ctx.stroke();
+  // Labels
+  ctx.fillStyle = '#34d399';
+  ctx.font = '11px monospace';
+  ctx.fillText('Breathing Signal (0.15-0.5 Hz)', 16, 20);
+  ctx.fillStyle = '#f472b6';
+  ctx.fillText('Heart Signal (1-2 Hz)', 16, H - 12);
+}
+
+function drawVitalCanvases() {
+  // Redraw vital signs mini canvases
+  if (breathC && breathC.width > 0) {
+    const bctx = breathC.getContext('2d');
+    bctx.fillStyle = '#0a0e17';
+    bctx.fillRect(0, 0, breathC.width, breathC.height);
+    bctx.strokeStyle = '#34d39980';
+    bctx.lineWidth = 1.5;
+    bctx.beginPath();
+    for (let x = 0; x < breathC.width; x++) {
+      const idx = Math.floor(x / breathC.width * 300);
+      const val = state.breathHistory[idx];
+      const py = breathC.height / 2 - (val - 0.5) * breathC.height * 0.8;
+      if (x === 0) bctx.moveTo(x, py);
+      else bctx.lineTo(x, py);
+    }
+    bctx.stroke();
+  }
+  if (heartC && heartC.width > 0) {
+    const hctx = heartC.getContext('2d');
+    hctx.fillStyle = '#0a0e17';
+    hctx.fillRect(0, 0, heartC.width, heartC.height);
+    hctx.strokeStyle = '#f472b680';
+    hctx.lineWidth = 1.5;
+    hctx.beginPath();
+    for (let x = 0; x < heartC.width; x++) {
+      const idx = Math.floor(x / heartC.width * 300);
+      const val = state.heartHistory[idx];
+      const py = heartC.height / 2 - (val - 0.5) * heartC.height * 0.8;
+      if (x === 0) hctx.moveTo(x, py);
+      else hctx.lineTo(x, py);
+    }
+    hctx.stroke();
+  }
+}
+
+// ============ Main Loop ============
+let lastTime = 0;
+function loop(timestamp) {
+  const dt = timestamp - lastTime;
+  lastTime = timestamp;
+  if (dt > 0 && dt < 100) {
+    simTick(dt);
+  }
+  drawScene();
+  drawVitalCanvases();
+  requestAnimationFrame(loop);
+}
+
+// ============ Init ============
+window.addEventListener('resize', resize);
+resize();
+requestAnimationFrame(loop);
+
+// Pre-seed some people
+setTimeout(() => {
+  addPerson();
+  addPerson();
+}, 100);
+</script>
+</body>
+</html>
